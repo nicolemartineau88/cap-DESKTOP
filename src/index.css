@@ -1,0 +1,204 @@
+@import "tailwindcss";
+
+@variant dark (&:where(.dark, .dark *));
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Premium Article Reading Typography System (Medium, PeakD, Notion Inspired) */
+.premium-article {
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 16px !important;
+  line-height: 1.7 !important;
+  font-weight: 400 !important;
+  color: #E5E7EB !important;
+  letter-spacing: 0.1px !important;
+}
+
+.premium-article h1, .premium-h1 {
+  font-size: 28px !important;
+  font-weight: 800 !important;
+  line-height: 1.3 !important;
+  color: #FFFFFF !important;
+  margin-top: 32px !important;
+  margin-bottom: 16px !important;
+  letter-spacing: -0.4px !important;
+}
+
+.premium-article h2, .premium-h2 {
+  font-size: 22px !important;
+  font-weight: 700 !important;
+  line-height: 1.35 !important;
+  color: #F3F4F6 !important;
+  margin-top: 28px !important;
+  margin-bottom: 14px !important;
+  letter-spacing: -0.3px !important;
+}
+
+.premium-article h3, .premium-h3 {
+  font-size: 18px !important;
+  font-weight: 600 !important;
+  line-height: 1.4 !important;
+  color: #F3F4F6 !important;
+  margin-top: 24px !important;
+  margin-bottom: 12px !important;
+  letter-spacing: -0.2px !important;
+}
+
+.premium-article p, .premium-p {
+  font-size: 16px !important;
+  line-height: 1.7 !important;
+  font-weight: 400 !important;
+  color: #D1D5DB !important;
+  margin-bottom: 18px !important;
+  letter-spacing: 0.1px !important;
+}
+
+.premium-article strong {
+  font-weight: 700 !important;
+  color: #FFFFFF !important;
+}
+
+.premium-article em {
+  font-style: italic !important;
+  color: #F3F4F6 !important;
+}
+
+/* Rounded images with proper spacing */
+.premium-article img, .premium-img {
+  border-radius: 16px !important;
+  margin-top: 32px !important;
+  margin-bottom: 32px !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2) !important;
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+/* Improve blockquote styling */
+.premium-article blockquote, .premium-blockquote {
+  border-left: 4px solid #6366F1 !important;
+  padding-left: 24px !important;
+  margin-top: 28px !important;
+  margin-bottom: 28px !important;
+  font-style: italic !important;
+  color: #9CA3AF !important;
+  font-size: 19px !important;
+  line-height: 1.6 !important;
+  background-color: rgba(99, 102, 241, 0.05) !important;
+  border-top-right-radius: 8px;
+  border-bottom-right-radius: 8px;
+  padding-top: 12px !important;
+  padding-bottom: 12px !important;
+}
+
+/* Improve code block styling */
+.premium-article pre, .premium-pre {
+  background-color: #0B0F19 !important;
+  border: 1px solid rgba(255, 255, 255, 0.06) !important;
+  border-radius: 12px !important;
+  padding: 18px !important;
+  margin-top: 24px !important;
+  margin-bottom: 24px !important;
+  font-family: var(--font-mono) !important;
+  font-size: 14px !important;
+  overflow-x: auto !important;
+  line-height: 1.6 !important;
+}
+
+.premium-article code, .premium-code {
+  font-family: var(--font-mono) !important;
+  background-color: rgba(99, 102, 241, 0.15) !important;
+  color: #A5B4FC !important;
+  padding: 3px 6px !important;
+  border-radius: 6px !important;
+  font-size: 14px !important;
+}
+
+/* Improve unordered and ordered lists */
+.premium-article ul, .premium-ul {
+  list-style-type: disc !important;
+  margin-left: 24px !important;
+  margin-top: 16px !important;
+  margin-bottom: 24px !important;
+  padding-left: 0 !important;
+}
+
+.premium-article ol, .premium-ol {
+  list-style-type: decimal !important;
+  margin-left: 24px !important;
+  margin-top: 16px !important;
+  margin-bottom: 24px !important;
+  padding-left: 0 !important;
+}
+
+.premium-article li, .premium-li {
+  font-size: 16px !important;
+  line-height: 1.7 !important;
+  color: #E5E7EB !important;
+  margin-bottom: 10px !important;
+  padding-left: 4px !important;
+}
+
+/* Improve tables */
+.premium-article table, .premium-table {
+  width: 100% !important;
+  border-collapse: collapse !important;
+  margin-top: 28px !important;
+  margin-bottom: 28px !important;
+  font-size: 16px !important;
+}
+
+.premium-article th, .premium-th {
+  background-color: rgba(255, 255, 255, 0.03) !important;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.1) !important;
+  padding: 12px 16px !important;
+  font-weight: 600 !important;
+  text-align: left !important;
+  color: #FFFFFF !important;
+}
+
+.premium-article td, .premium-td {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+  padding: 12px 16px !important;
+  color: #D1D5DB !important;
+}
+
+.premium-article tr:hover {
+  background-color: rgba(255, 255, 255, 0.02) !important;
+}
+
+/* Improve links with hover effects */
+.premium-article a, .premium-a {
+  color: #818CF8 !important;
+  text-decoration: underline !important;
+  text-underline-offset: 4px !important;
+  transition: all 0.2s ease-in-out !important;
+}
+
+.premium-article a:hover, .premium-a:hover {
+  color: #A5B4FC !important;
+  text-decoration-color: #A5B4FC !important;
+}
+
+/* Tactile Touch/Tap Interaction Feedback for All Interactive Buttons & Controls */
+button,
+[role="button"],
+.btn,
+.touch-button {
+  transition: transform 0.1s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.1s ease, background-color 0.15s ease, border-color 0.15s ease !important;
+}
+
+button:active:not(:disabled),
+[role="button"]:active:not(:disabled),
+.btn:active:not(:disabled),
+.touch-button:active:not(:disabled) {
+  transform: scale(0.96) !important;
+  opacity: 0.9 !important;
+}
+
