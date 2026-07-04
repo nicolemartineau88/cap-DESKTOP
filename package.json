@@ -50,6 +50,10 @@
     "directories": {
       "output": "dist-electron"
     },
+    "asar": true,
+    "asarUnpack": [
+      "dist/**/*"
+    ],
     "win": {
       "target": [
         "nsis"

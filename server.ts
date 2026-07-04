@@ -61,7 +61,9 @@ async function startServer() {
   LoggerService.info('Starting Crypto Auto Publisher backend server...');
 
   // Ensure local charts folder exists for server-side chart fallbacks/local storage
-  const chartsDir = path.join(process.cwd(), 'charts');
+  // In production, we use the writeable user data directory instead of process.cwd()
+  const baseDir = process.env.USER_DATA_PATH || process.cwd();
+  const chartsDir = path.join(baseDir, 'charts');
   if (!fs.existsSync(chartsDir)) {
     fs.mkdirSync(chartsDir, { recursive: true });
   }
@@ -1288,12 +1290,14 @@ async function startServer() {
     app.use(vite.middlewares);
     LoggerService.info('Vite development server middleware mounted.');
   } else {
-    const distPath = path.join(process.cwd(), 'dist');
+    // In production, server.cjs resides inside the dist/ folder, so __dirname is the dist/ directory.
+    // This allows the server to serve assets even if it is unpacked outside app.asar.
+    const distPath = __dirname;
     app.use(express.static(distPath));
     app.get('*', (req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
     });
-    LoggerService.info('Production build static delivery mounted.');
+    LoggerService.info(`Production build static delivery mounted at: ${distPath}`);
   }
 
   app.listen(PORT, '0.0.0.0', () => {

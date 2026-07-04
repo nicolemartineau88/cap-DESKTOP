@@ -81,9 +81,21 @@ function saveWindowState(width: number, height: number, x: number, y: number) {
  */
 function startExpressServer() {
   const isProd = app.isPackaged || process.env.NODE_ENV === 'production';
-  const serverPath = isProd
-    ? path.join(__dirname, '..', 'dist', 'server.cjs')
-    : path.join(__dirname, '..', 'server.ts');
+  let serverPath = '';
+
+  if (isProd) {
+    // In production, both main.cjs and server.cjs reside inside the dist/ folder.
+    serverPath = path.join(__dirname, 'server.cjs');
+    // Self-healing: child_process.fork cannot run inside an ASAR archive.
+    // Replace the app.asar path with app.asar.unpacked to execute the unpacked file.
+    serverPath = serverPath.replace('app.asar', 'app.asar.unpacked');
+  } else {
+    // In development, main.ts is at src/electron/main.ts, so we go up to the project root.
+    serverPath = path.resolve(__dirname, '..', '..', 'server.ts');
+    if (!fs.existsSync(serverPath)) {
+      serverPath = path.resolve(__dirname, '..', 'server.ts');
+    }
+  }
 
   const userDataPath = app.getPath('userData');
 
