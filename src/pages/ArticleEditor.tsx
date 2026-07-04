@@ -63,7 +63,10 @@ export const ArticleEditor: React.FC = () => {
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [activeDraftId, setActiveDraftId] = useState<number | null>(null);
   const [title, setTitle] = useState<string>('');
-  const [content, setContent] = useState<string>('');
+  const [content, setContentState] = useState<string>('');
+  const setContent = (val: string) => {
+    setContentState(val.replace(/\[inline_image_2\]/gi, ''));
+  };
   const [tags, setTags] = useState<string>('');
   const [isAutoSaving, setIsAutoSaving] = useState<boolean>(false);
   const [lastAutoSaveTime, setLastAutoSaveTime] = useState<string>('');

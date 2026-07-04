@@ -34,19 +34,62 @@ export function closeDatabase(): void {
 }
 
 /**
+ * Automatically detects and heals a corrupted database file.
+ */
+function healMalformedDatabase(err: any): void {
+  console.error('CRITICAL DATABASE ERROR: Malformed database disk image detected!', err);
+  closeDatabase();
+
+  try {
+    const corruptBackupPath = `${dbPath}.corrupt-${Date.now()}`;
+    if (fs.existsSync(dbPath)) {
+      fs.renameSync(dbPath, corruptBackupPath);
+      console.log(`[Self-Healing]: Renamed corrupted database to ${corruptBackupPath}`);
+    }
+
+    // Unlink standard SQLite WAL & SHM files too
+    const walPath = `${dbPath}-wal`;
+    const shmPath = `${dbPath}-shm`;
+    if (fs.existsSync(walPath)) {
+      try { fs.unlinkSync(walPath); } catch {}
+    }
+    if (fs.existsSync(shmPath)) {
+      try { fs.unlinkSync(shmPath); } catch {}
+    }
+    console.log('[Self-Healing]: Deleted corrupted WAL/SHM files.');
+  } catch (healErr: any) {
+    console.error('[Self-Healing]: Failed to rename/unlink corrupted database files:', healErr);
+  }
+}
+
+/**
  * Retrieves the active SQLite database instance.
  * Lazy initialization ensures it is only opened when requested.
  */
 export function getDatabase(): Database.Database {
   if (!db) {
-    db = new Database(dbPath, {
-      verbose: (message) => {
-        // Log query statements for debugging
-        console.log(`[SQLite Query]: ${message}`);
+    try {
+      db = new Database(dbPath, {
+        verbose: (message) => {
+          // Log query statements for debugging
+          console.log(`[SQLite Query]: ${message}`);
+        }
+      });
+      // Enable WAL mode for high performance concurrency
+      db.pragma('journal_mode = WAL');
+    } catch (err: any) {
+      if (err?.message?.includes('malformed') || err?.message?.includes('disk image') || err?.code === 'SQLITE_CORRUPT') {
+        healMalformedDatabase(err);
+        db = new Database(dbPath, {
+          verbose: (message) => {
+            console.log(`[SQLite Query]: ${message}`);
+          }
+        });
+        db.pragma('journal_mode = WAL');
+      } else {
+        throw err;
       }
-    });
-    // Enable WAL mode for high performance concurrency
-    db.pragma('journal_mode = WAL');
+    }
   }
   return db;
 }
@@ -71,7 +114,23 @@ export function logDbOperation(severity: string, module: string, message: string
  * Initializes the SQLite database file, establishes connection, and configures tables & seeding.
  */
 export function initDatabase(): Database.Database {
-  const connection = getDatabase();
+  try {
+    const connection = getDatabase();
+    runInit(connection);
+    return connection;
+  } catch (err: any) {
+    if (err?.message?.includes('malformed') || err?.message?.includes('disk image') || err?.code === 'SQLITE_CORRUPT') {
+      healMalformedDatabase(err);
+      const connection = getDatabase();
+      runInit(connection);
+      return connection;
+    } else {
+      throw err;
+    }
+  }
+}
+
+function runInit(connection: Database.Database): void {
   console.log(`SQLite database successfully initialized at: ${dbPath}`);
 
   // Begin transaction to ensure atomic table setup
@@ -487,7 +546,7 @@ export function initDatabase(): Database.Database {
 
     // Self-healing database update to migrate old default models to new ones for pre-existing databases
     try {
-      connection.prepare("UPDATE ai_providers SET selected_model = 'grok-4.3' WHERE provider = 'Grok (xAI)' AND selected_model = 'grok-2'").run();
+      connection.prepare("UPDATE ai_providers SET selected_model = 'grok-4.3' WHERE provider = 'Grok (xAI)' AND (selected_model = 'grok-2' OR selected_model IS NULL OR selected_model = '')").run();
       connection.prepare("UPDATE ai_providers SET selected_model = 'gemini-2.5-flash' WHERE provider = 'Google Gemini' AND selected_model = 'gemini-3.5-flash'").run();
       connection.prepare("UPDATE ai_providers SET selected_model = 'meta-llama/llama-3.3-70b-instruct' WHERE provider = 'OpenRouter' AND selected_model = 'meta-llama/llama-3.1-70b-instruct'").run();
       console.log("Database Self-Healing: Successfully migrated old models to latest recommended models.");
@@ -632,5 +691,4 @@ export function initDatabase(): Database.Database {
   })();
 
   logDbOperation('info', 'Database', 'SQLite Database initialization complete. WAL mode enabled.');
-  return connection;
 }

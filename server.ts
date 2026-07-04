@@ -7,8 +7,9 @@ import express from 'express';
 import path from 'path';
 import fs from 'fs';
 import { createServer as createViteServer } from 'vite';
-import { initDatabase } from './src/database/db.ts';
+import { initDatabase, closeDatabase } from './src/database/db.ts';
 import { LoggerService } from './src/services/logger.ts';
+import { DatabaseSyncService } from './src/services/DatabaseSyncService.ts';
 import {
   SettingsRepository,
   ApiRepository,
@@ -39,7 +40,14 @@ import multer from 'multer';
 import axios from 'axios';
 
 async function startServer() {
-  // Initialize SQLite Connection (Strict Rule: Only initialize database, do not create tables)
+  // Pull latest SQLite database from Supabase Cloud Storage if credentials are configured
+  try {
+    await DatabaseSyncService.pullDatabase();
+  } catch (error: any) {
+    LoggerService.error(`Failed to sync database from cloud storage: ${error.message}`);
+  }
+
+  // Initialize SQLite Connection
   try {
     initDatabase();
     LoggerService.success('SQLite Database successfully initialized.');
@@ -75,6 +83,16 @@ async function startServer() {
   app.use((req, res, next) => {
     res.header('Access-Control-Allow-Origin', '*');
     res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept');
+    next();
+  });
+
+  // Automatic Cloud Sync middleware for database changes
+  app.use((req, res, next) => {
+    res.on('finish', () => {
+      if (['POST', 'PUT', 'DELETE'].includes(req.method) && !req.path.startsWith('/api/backups')) {
+        DatabaseSyncService.triggerSync();
+      }
+    });
     next();
   });
 
@@ -1034,6 +1052,52 @@ async function startServer() {
     } catch (error: any) {
       LoggerService.error(`Failed to restore database from backup ${req.body.filename}: ${error.message}`);
       res.status(500).json({ error: 'Failed to restore database backup', details: error.message });
+    }
+  });
+
+  app.get('/api/backups/download-active', (req, res) => {
+    try {
+      const dbPath = path.resolve(process.cwd(), 'data', 'crypto_publisher.db');
+      if (!fs.existsSync(dbPath)) {
+        return res.status(404).json({ error: 'Active database file not found' });
+      }
+      res.download(dbPath, 'crypto_publisher.db');
+    } catch (error: any) {
+      LoggerService.error(`Failed to download active database: ${error.message}`);
+      res.status(500).json({ error: 'Failed to download active database', details: error.message });
+    }
+  });
+
+  app.post('/api/backups/upload-restore', upload.single('database'), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: 'No file uploaded' });
+      }
+
+      // Check if it's a valid SQLite file (signature: 'SQLite format 3')
+      const buffer = req.file.buffer;
+      const signature = buffer.toString('utf8', 0, 15);
+      if (signature !== 'SQLite format 3') {
+        return res.status(400).json({ error: 'Invalid file format. Please upload a valid SQLite database file.' });
+      }
+
+      // Close database connection
+      closeDatabase();
+
+      // Overwrite current database file
+      const dbPath = path.resolve(process.cwd(), 'data', 'crypto_publisher.db');
+      fs.writeFileSync(dbPath, buffer);
+
+      // Reinitialize connection
+      initDatabase();
+
+      // Trigger automatic backup to cloud if configured
+      DatabaseSyncService.triggerSync();
+
+      res.json({ success: true, message: 'Database uploaded and restored successfully!' });
+    } catch (error: any) {
+      LoggerService.error(`Failed to upload and restore database: ${error.message}`);
+      res.status(500).json({ error: 'Failed to restore uploaded database', details: error.message });
     }
   });
 

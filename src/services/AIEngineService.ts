@@ -609,7 +609,7 @@ If <CoinName> secures a daily close above R1, momentum is expected to accelerate
         
         const aspect_ratio = filePrefix === 'cover' ? "4:3" : "1:1";
         
-        const apiModel = 'grok-imagine-image-quality';
+        const apiModel = 'grok-imagine-image';
         
         const response = await axios.post(
           'https://api.x.ai/v1/images/generations',
@@ -657,7 +657,10 @@ If <CoinName> secures a daily close above R1, momentum is expected to accelerate
           return imageUrl;
         }
       } catch (error: any) {
-        const errMsg = error.response?.data?.error?.message || error.message;
+        let errMsg = error.response?.data?.error?.message || error.message;
+        if (error.response?.status === 403 || errMsg?.toLowerCase().includes('forbidden') || errMsg?.toLowerCase().includes('privileges') || errMsg?.toLowerCase().includes('access denied')) {
+          errMsg = "Access Denied (403): Your xAI API Key does not have privileges to run image generation. Please ensure you have active billing credits on your xAI account at console.x.ai.";
+        }
         const finalError = `Grok Imagine image generation failed: ${errMsg}`;
         LogRepository.addLog('error', finalError, 'AI Engine');
         throw new Error(finalError);
@@ -726,6 +729,9 @@ If <CoinName> secures a daily close above R1, momentum is expected to accelerate
     // STEP 6: Assemble final Markdown and calculate stats
     // -------------------------------------------------------------
     let markdownBody = generatedJson.body || '';
+
+    // Strip any occurrences of [inline_image_2] from the article body to prevent it from appearing as raw text
+    markdownBody = markdownBody.replace(/\[inline_image_2\]/gi, '');
     
     // Replace inline image placeholder with actual rendered inline image markdown
     if (markdownBody.includes('[inline_image_1]')) {
@@ -865,7 +871,7 @@ Do not include any introductory or concluding text; return only the style descri
       const response = await axios.post(
         'https://api.x.ai/v1/images/generations',
         {
-          model: 'grok-imagine-image-quality',
+          model: 'grok-imagine-image',
           prompt: finalImagePrompt,
           n: 1,
           aspect_ratio: aspectRatio
@@ -907,7 +913,10 @@ Do not include any introductory or concluding text; return only the style descri
         return imageUrl;
       }
     } catch (error: any) {
-      const errMsg = error.response?.data?.error?.message || error.message;
+      let errMsg = error.response?.data?.error?.message || error.message;
+      if (error.response?.status === 403 || errMsg?.toLowerCase().includes('forbidden') || errMsg?.toLowerCase().includes('privileges') || errMsg?.toLowerCase().includes('access denied')) {
+        errMsg = "Access Denied (403): Your xAI API Key does not have privileges to run image generation. Please ensure you have active billing credits on your xAI account at console.x.ai.";
+      }
       const finalError = `Grok Imagine style image generation failed: ${errMsg}`;
       LogRepository.addLog('error', finalError, 'AI Engine');
       throw new Error(finalError);

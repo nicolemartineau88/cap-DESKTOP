@@ -7,6 +7,8 @@
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-slate-150: #f1f5f9; /* Slate-100 equivalent for high contrast bright text */
+  --color-slate-850: #1e293b; /* Slate-800 equivalent for dark background accents */
 }
 
 /* Premium Article Reading Typography System (Medium, PeakD, Notion Inspired) */
@@ -201,4 +203,73 @@ button:active:not(:disabled),
   transform: scale(0.96) !important;
   opacity: 0.9 !important;
 }
+
+/* Highly Visible, Ultra High-Contrast Input, Textarea, and Select Form Controls */
+input,
+textarea,
+select,
+input[type="text"],
+input[type="url"],
+input[type="password"],
+input[type="number"],
+input[type="datetime-local"] {
+  color: #0f172a !important; /* slate-900: extremely rich, dark slate text */
+  font-weight: 600 !important; /* Semi-bold text to ensure high legibility */
+  opacity: 1 !important; /* Strictly prevent any transparency */
+  background-color: #ffffff !important; /* pure white background for maximum contrast in light mode */
+  border-color: #94a3b8 !important; /* slate-400: thick, highly visible border */
+  border-width: 1.5px !important;
+}
+
+/* Dark mode high-contrast overrides */
+.dark input,
+.dark textarea,
+.dark select,
+.dark input[type="text"],
+.dark input[type="url"],
+.dark input[type="password"],
+.dark input[type="number"],
+.dark input[type="datetime-local"] {
+  color: #f8fafc !important; /* slate-50: crisp, luminous off-white text */
+  font-weight: 600 !important; /* Semi-bold text for dark mode readability */
+  opacity: 1 !important; /* Disable any transparency */
+  background-color: #020617 !important; /* rich, deep midnight background for maximum contrast in dark mode */
+  border-color: #475569 !important; /* slate-600: strong visible borders */
+  border-width: 1.5px !important;
+}
+
+/* Placeholder contrast enforcement */
+input::placeholder,
+textarea::placeholder,
+select::placeholder {
+  color: #475569 !important; /* slate-600: prominent placeholder in light mode */
+  opacity: 1 !important;
+  font-weight: 500 !important;
+}
+
+.dark input::placeholder,
+.dark textarea::placeholder,
+.dark select::placeholder {
+  color: #cbd5e1 !important; /* slate-300: bright, clear placeholder in dark mode */
+  opacity: 1 !important;
+  font-weight: 500 !important;
+}
+
+/* Focus state feedback */
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: #6366f1 !important; /* indigo-500: strong visual focus */
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2) !important;
+  outline: none !important;
+}
+
+.dark input:focus,
+.dark textarea:focus,
+.dark select:focus {
+  border-color: #818cf8 !important; /* indigo-400: strong visual focus in dark mode */
+  box-shadow: 0 0 0 2px rgba(129, 140, 248, 0.2) !important;
+  outline: none !important;
+}
+
 

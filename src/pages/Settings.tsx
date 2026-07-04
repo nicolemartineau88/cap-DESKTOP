@@ -6,7 +6,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import axios from 'axios';
-import { Settings, Moon, Sun, Languages, Database, FolderGit, Save, ShieldAlert, Download, RefreshCw, Plus, Check } from 'lucide-react';
+import { Settings, Moon, Sun, Languages, Database, FolderGit, Save, ShieldAlert, Download, RefreshCw, Plus, Check, Upload, UploadCloud, Info } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { Language } from '../types';
 
@@ -90,6 +90,54 @@ export const SettingsPage: React.FC = () => {
     } catch (err: any) {
       addLog('error', `Database restoration failed: ${err.message}`, 'Database Backup');
       setRestoringFilename(null);
+    }
+  };
+
+  const [importing, setImporting] = useState<boolean>(false);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importSuccess, setImportSuccess] = useState<boolean>(false);
+
+  const handleDownloadDatabase = () => {
+    addLog('info', 'Preparing database for download...', 'Database Export');
+    window.open('/api/backups/download-active', '_blank');
+  };
+
+  const handleUploadDatabase = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!window.confirm('WARNING: Uploading and restoring this database will overwrite all your current configurations, accounts, templates, schedules, and active logs. Continue?')) {
+      return;
+    }
+
+    setImporting(true);
+    setImportError(null);
+    setImportSuccess(false);
+    addLog('warning', `Uploading database file: "${file.name}"...`, 'Database Import');
+
+    const formData = new FormData();
+    formData.append('database', file);
+
+    try {
+      const res = await axios.post('/api/backups/upload-restore', formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      });
+
+      if (res.data.success) {
+        setImportSuccess(true);
+        addLog('success', 'Database successfully restored from local backup file!', 'Database Import');
+        setTimeout(() => {
+          window.location.reload();
+        }, 1500);
+      }
+    } catch (err: any) {
+      const msg = err.response?.data?.error || err.message || 'Import failed';
+      setImportError(msg);
+      addLog('error', `Failed to restore database from local file: ${msg}`, 'Database Import');
+    } finally {
+      setImporting(false);
     }
   };
 
@@ -306,6 +354,90 @@ export const SettingsPage: React.FC = () => {
                   ))}
                 </div>
               )}
+            </div>
+          </div>
+
+          {/* Durable Backup & Restore (Local File) */}
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/30 p-6 space-y-4 backdrop-blur-xs">
+            <h2 className="text-base font-bold text-slate-900 dark:text-slate-50 flex items-center gap-2">
+              <Download className="h-4.5 w-4.5 text-emerald-500" /> {language === 'ar' ? 'حفظ واستيراد يدوي (ملف خارجي)' : 'Manual Export & Import (External File)'}
+            </h2>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              {language === 'ar' 
+                ? 'نظرًا لأن هذا التطبيق يعمل في بيئة سحابية مؤقتة، فإن البيانات يتم حذفها تلقائيًا عند إعادة تشغيل التطبيق أو تحديث الكود. لتجنب ذلك، نوصي بشدة بتنزيل نسخة احتياطية من قاعدة البيانات على جهاز الكمبيوتر الخاص بك، واستعادتها في أي وقت بنقرة واحدة.' 
+                : 'Because this application runs in an ephemeral cloud container, your data (accounts, templates, configurations) will reset when the server restarts or redeploys. To prevent data loss, you can download a full database backup file (.db) to your local machine and restore it at any time in one click.'}
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+              {/* Download Active DB */}
+              <button
+                onClick={handleDownloadDatabase}
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 text-xs font-semibold shadow-sm cursor-pointer transition-colors"
+              >
+                <Download className="h-4 w-4" /> {language === 'ar' ? 'تنزيل قاعدة البيانات النشطة (.db)' : 'Download Active Database (.db)'}
+              </button>
+
+              {/* Upload & Restore DB */}
+              <label className="relative inline-flex items-center justify-center gap-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-50 px-4 py-2.5 text-xs font-semibold cursor-pointer border border-slate-250 dark:border-slate-700 transition-colors">
+                <Upload className="h-4 w-4 text-slate-550" /> {importing ? (language === 'ar' ? 'جاري الاستيراد...' : 'Importing...') : (language === 'ar' ? 'رفع واستعادة قاعدة بيانات' : 'Upload & Restore Database')}
+                <input
+                  type="file"
+                  accept=".db"
+                  onChange={handleUploadDatabase}
+                  disabled={importing}
+                  className="hidden"
+                />
+              </label>
+            </div>
+
+            {importError && (
+              <div className="text-xs text-red-500 bg-red-500/10 border border-red-500/20 rounded-lg p-3 flex items-start gap-2">
+                <ShieldAlert className="h-4 w-4 shrink-0" />
+                <span>{importError}</span>
+              </div>
+            )}
+
+            {importSuccess && (
+              <div className="text-xs text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-lg p-3 flex items-start gap-2 animate-pulse">
+                <Check className="h-4 w-4 shrink-0" />
+                <span>{language === 'ar' ? 'تمت استعادة قاعدة البيانات بنجاح! جاري تحديث الصفحة...' : 'Database restored successfully! Reloading page...'}</span>
+              </div>
+            )}
+          </div>
+
+          {/* Cloud Sync (Supabase Persistence) */}
+          <div className="rounded-xl border border-indigo-500/20 bg-indigo-500/5 p-6 space-y-4">
+            <h2 className="text-base font-bold text-indigo-600 dark:text-indigo-400 flex items-center gap-2">
+              <UploadCloud className="h-4.5 w-4.5" /> {language === 'ar' ? 'مزامنة سحابية تلقائية (خيار ممتاز)' : 'Automatic Cloud Synchronization'}
+            </h2>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              {language === 'ar'
+                ? 'للحصول على مزامنة كاملة وتلقائية 100٪ تمنع حذف البيانات نهائيًا وتعمل في الخلفية، يمكنك ربط التطبيق بمشروع Supabase الخاص بك. عند إدخال المعطيات التالية في لوحة المتغيرات والسرية (Secrets) في واجهة AI Studio، سيقوم التطبيق بمزامنة قاعدة البيانات تلقائيًا في الخلفية.'
+                : 'For 100% automated, zero-touch persistence that runs continuously in the background, you can connect your own Supabase project. Add the following environment variables to your Secrets panel in the AI Studio sidebar:'}
+            </p>
+
+            <div className="bg-slate-900/50 dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800 space-y-2.5 font-mono text-[11px] text-slate-400 select-all">
+              <div className="flex justify-between items-center py-1 border-b border-slate-800/50">
+                <span className="text-slate-200 font-semibold">SUPABASE_URL</span>
+                <span className="text-indigo-400 text-xs">https://your-project.supabase.co</span>
+              </div>
+              <div className="flex justify-between items-center py-1 border-b border-slate-800/50">
+                <span className="text-slate-200 font-semibold">SUPABASE_SERVICE_ROLE_KEY</span>
+                <span className="text-indigo-400 text-xs">your-secret-service-role-key</span>
+              </div>
+              <div className="flex justify-between items-center py-1">
+                <span className="text-slate-200 font-semibold">SUPABASE_BUCKET_NAME</span>
+                <span className="text-indigo-400 text-xs">crypto-backups</span>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-2.5 bg-indigo-500/10 border border-indigo-500/20 rounded-lg p-3 text-[11px] text-indigo-700 dark:text-indigo-300">
+              <Info className="h-4 w-4 shrink-0 mt-0.5 text-indigo-500" />
+              <span>
+                {language === 'ar'
+                  ? 'بمجرد إدخال هذه المتغيرات، سيقوم التطبيق بالاتصال بمشروعك واستعادة البيانات عند التشغيل وحفظها تلقائيًا عند أي تعديل!'
+                  : 'Once these variables are set, the app will automatically restore the database on startup and backup all changes to your cloud bucket instantly!'}
+              </span>
             </div>
           </div>
         </div>
