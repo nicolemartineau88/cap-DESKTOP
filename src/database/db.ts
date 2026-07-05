@@ -509,12 +509,7 @@ function runInit(connection: Database.Database): void {
       const insertAi = connection.prepare(`
         INSERT INTO ai_providers (provider, api_key, selected_model, temperature, max_tokens, enabled) VALUES (?, ?, ?, ?, ?, ?)
       `);
-      insertAi.run('Google Gemini', '', 'gemini-2.5-flash', 0.7, 2048, 1);
-      insertAi.run('OpenAI', '', 'gpt-4o', 0.7, 4096, 0);
-      insertAi.run('Claude (Anthropic)', '', 'claude-3-5-sonnet-latest', 0.5, 4096, 0);
-      insertAi.run('Grok (xAI)', '', 'grok-4.3', 0.7, 4096, 0);
-      insertAi.run('DeepSeek', '', 'deepseek-chat', 0.7, 4096, 0);
-      insertAi.run('OpenRouter', '', 'meta-llama/llama-3.3-70b-instruct', 0.7, 4096, 0);
+      insertAi.run('Grok (xAI)', '', 'grok-4.3', 0.7, 4096, 1);
 
       // Seed scheduler settings
       connection.prepare(`
@@ -525,14 +520,9 @@ function runInit(connection: Database.Database): void {
       logDbOperation('success', 'Database', 'SQLite Database seeded with initial parameters successfully.');
     }
 
-    // Ensure all 6 required AI providers exist in database
+    // Ensure only Grok (xAI) required AI provider exists in database and others are removed
     const requiredAiProviders = [
-      { name: 'Google Gemini', defaultModel: 'gemini-2.5-flash', temp: 0.7, tokens: 2048, enabled: 1 },
-      { name: 'OpenAI', defaultModel: 'gpt-4o', temp: 0.7, tokens: 4096, enabled: 0 },
-      { name: 'Claude (Anthropic)', defaultModel: 'claude-3-5-sonnet-latest', temp: 0.5, tokens: 4096, enabled: 0 },
-      { name: 'Grok (xAI)', defaultModel: 'grok-4.3', temp: 0.7, tokens: 4096, enabled: 0 },
-      { name: 'DeepSeek', defaultModel: 'deepseek-chat', temp: 0.7, tokens: 4096, enabled: 0 },
-      { name: 'OpenRouter', defaultModel: 'meta-llama/llama-3.3-70b-instruct', temp: 0.7, tokens: 4096, enabled: 0 }
+      { name: 'Grok (xAI)', defaultModel: 'grok-4.3', temp: 0.7, tokens: 4096, enabled: 1 }
     ];
 
     const insertAiStmt = connection.prepare(`
@@ -544,10 +534,19 @@ function runInit(connection: Database.Database): void {
       insertAiStmt.run(p.name, '', p.defaultModel, p.temp, p.tokens, p.enabled);
     }
 
+    // Force delete any providers that are not Grok (xAI) to align with user requirement
+    try {
+      connection.prepare("DELETE FROM ai_providers WHERE provider != 'Grok (xAI)'").run();
+      // Ensure Grok is enabled since it is now the only provider
+      connection.prepare("UPDATE ai_providers SET enabled = 1 WHERE provider = 'Grok (xAI)'").run();
+      console.log("Database Migration: Cleaned up non-Grok providers and ensured Grok is enabled.");
+    } catch (err: any) {
+      console.error("Failed to clean non-Grok providers:", err.message);
+    }
+
     // Self-healing database update to migrate old default models to new ones for pre-existing databases
     try {
       connection.prepare("UPDATE ai_providers SET selected_model = 'grok-4.3' WHERE provider = 'Grok (xAI)' AND (selected_model = 'grok-2' OR selected_model IS NULL OR selected_model = '')").run();
-      connection.prepare("UPDATE ai_providers SET selected_model = 'gemini-2.5-flash' WHERE provider = 'Google Gemini' AND selected_model = 'gemini-3.5-flash'").run();
       connection.prepare("UPDATE ai_providers SET selected_model = 'meta-llama/llama-3.3-70b-instruct' WHERE provider = 'OpenRouter' AND selected_model = 'meta-llama/llama-3.1-70b-instruct'").run();
       console.log("Database Self-Healing: Successfully migrated old models to latest recommended models.");
     } catch (err: any) {

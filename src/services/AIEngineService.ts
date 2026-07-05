@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { GoogleGenAI, Type } from '@google/genai';
 import { 
   AIRepository, 
   PromptRepository, 
@@ -11,7 +10,8 @@ import {
   LogRepository, 
   DraftsRepository,
   TemplateRepository,
-  ApiRepository
+  ApiRepository,
+  TopicRepository
 } from '../database/repositories.ts';
 import { MarketDataService } from './MarketDataService.ts';
 import { StorageService } from './StorageService.ts';
@@ -173,7 +173,7 @@ export class AIEngineService {
     }
 
     const apiKey = activeProvider.apiKey ? decrypt(activeProvider.apiKey) : '';
-    const modelName = activeProvider.selectedModel || 'gemini-2.5-flash';
+    const modelName = activeProvider.selectedModel || 'grok-4.3';
 
     LogRepository.addLog(
       'info', 
@@ -181,22 +181,55 @@ export class AIEngineService {
       'AI Engine'
     );
 
+    // Load activeTopic
+    let activeTopic: any = null;
+    if (topic) {
+      if (typeof topic === 'object' && topic.title) {
+        activeTopic = topic;
+      } else {
+        const idNum = parseInt(topic as any);
+        if (!isNaN(idNum)) {
+          activeTopic = TopicRepository.getTopicById(idNum);
+        }
+      }
+    }
+    if (!activeTopic) {
+      // Load the currently selected Topic from the database (prefer first uncompleted, or first topic overall)
+      const topics = TopicRepository.getTopics();
+      activeTopic = topics.find(t => !t.completed) || topics[0];
+    }
+
+    // Load dbTemplate
+    let dbTemplate: any = null;
+    if (templateId) {
+      const idNum = parseInt(templateId);
+      if (!isNaN(idNum)) {
+        dbTemplate = TemplateRepository.getTemplate(idNum);
+      } else {
+        dbTemplate = TemplateRepository.getTemplateByName(templateId);
+      }
+    }
+    if (!dbTemplate) {
+      // Load currently selected Template (first available)
+      const templates = TemplateRepository.getTemplates();
+      dbTemplate = templates[0];
+    }
+
+    // MANDATORY INPUT CHECKS: If either Topic or Template is empty, stop generation and throw error.
+    if (!activeTopic || !activeTopic.title || activeTopic.title.trim() === '') {
+      const msg = 'Selected Topic is empty or not found. A valid Topic is a mandatory dynamic input for article generation.';
+      LogRepository.addLog('error', msg, 'AI Engine');
+      throw new Error(msg);
+    }
+
+    if (!dbTemplate || !dbTemplate.structure_instructions || dbTemplate.structure_instructions.trim() === '') {
+      const msg = 'Selected Template is empty or not found. A valid Template is a mandatory dynamic input for article generation.';
+      LogRepository.addLog('error', msg, 'AI Engine');
+      throw new Error(msg);
+    }
+
     // Get prompt manager content
     const prompts = PromptRepository.getPrompts();
-    
-    const systemPromptTemplate = prompts.find(p => p.name === 'System Prompt')?.content || 'You are an expert financial journalist and cryptocurrency analyst. Maintain a highly professional tone.';
-    const defaultArticlePromptTemplate = prompts.find(p => p.name === 'Article Prompt')?.content || 'Write a comprehensive market analysis article about {{coin}} based on the latest metrics: price is {{price}}, 24h change is {{change24h}}%, volume is {{volume}}.';
-    
-    // Support prompt overrides from topics
-    const articlePromptTemplate = (topic && topic.promptOverride) 
-      ? topic.promptOverride 
-      : defaultArticlePromptTemplate;
-
-    const stylePromptTemplate = prompts.find(p => p.name === 'Writing Style Prompt')?.content || 'Professional, objective, precise, and analytical with no speculative hype.';
-    const formattingPromptTemplate = prompts.find(p => p.name === 'Formatting Prompt')?.content || 'Strict markdown layout including clear subheaders, bold keywords, and key stats tables.';
-    const coverImagePromptTemplate = prompts.find(p => p.name === 'Cover Image Prompt')?.content || 'Generate a funny editorial cartoon cover. Comic newspaper style, bold outlines, vibrant colors, speech bubbles, funny facial expressions, large readable text headline.';
-    const inlineImagePromptTemplate = prompts.find(p => p.name === 'Inline Image Prompt')?.content || 'A minimalist horizontal diagram displaying moving average crossovers and trading volume indicators.';
-    const tagsPromptTemplate = prompts.find(p => p.name === 'Tags Prompt')?.content || 'crypto {{coin}} analysis trading finance {{community}}';
 
     // Set variable replacements
     const templateVariables: Record<string, string> = {
@@ -214,7 +247,7 @@ export class AIEngineService {
       date: dateStr,
       time: timeStr,
       community: community,
-      topic: topic ? topic.title : 'General Cryptocurrency Analysis',
+      topic: activeTopic ? activeTopic.title : '',
       marketcap: coinData.marketCap ? `$${coinData.marketCap.toLocaleString()}` : 'Not Available',
       market_cap: coinData.marketCap ? `$${coinData.marketCap.toLocaleString()}` : 'Not Available',
       sma20: techIndicators?.sma20 ? `$${techIndicators.sma20.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : 'Not Available',
@@ -232,43 +265,13 @@ export class AIEngineService {
       return text;
     };
 
-    const systemPrompt = `You are a professional financial editor. Your ONLY role is to write and structure a high-quality cryptocurrency analysis article using the verified market metrics and real-time facts provided below.
+    const stylePromptTemplate = prompts.find(p => p.name === 'Writing Style Prompt')?.content || 'Professional, objective, precise, and analytical with no speculative hype.';
+    const formattingPromptTemplate = prompts.find(p => p.name === 'Formatting Prompt')?.content || 'Strict markdown layout including clear subheaders, bold keywords, and key stats tables.';
+    const coverImagePromptTemplate = prompts.find(p => p.name === 'Cover Image Prompt')?.content || 'Generate a funny editorial cartoon cover. Comic newspaper style, bold outlines, vibrant colors, speech bubbles, funny facial expressions, large readable text headline.';
+    const inlineImagePromptTemplate = prompts.find(p => p.name === 'Inline Image Prompt')?.content || 'A minimalist horizontal diagram displaying moving average crossovers and trading volume indicators.';
+    const tagsPromptTemplate = prompts.find(p => p.name === 'Tags Prompt')?.content || 'crypto {{coin}} analysis trading finance {{community}}';
 
-=========================================
-FACTUAL CONTEXT - DO NOT DEVIATE OR INVENT:
-=========================================
-- Target Asset: ${coinFullName} (${symbol})
-- Live Price (USD): $${coinData.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-- 24h Price Change: ${coinData.change24h >= 0 ? '+' : ''}${coinData.change24h.toFixed(2)}%
-- 24h Trading Volume (USD): $${coinData.volume24h.toLocaleString(undefined, { maximumFractionDigits: 0 })}
-- 24h High (USD): $${coinData.high24h.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-- 24h Low (USD): $${coinData.low24h.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-- Active Exchange Feed: ${coinData.exchangeName}
-- Market Cap (USD): ${coinData.marketCap ? '$' + coinData.marketCap.toLocaleString() : 'Not Available / Do Not Guess'}
-- Circulating Supply: ${coinData.circulatingSupply ? coinData.circulatingSupply.toLocaleString() : 'Not Available / Do Not Guess'}
-
-CALCULATED TECHNICAL INDICATORS (VERIFIED):
-- SMA20: $${techIndicators?.sma20 ? techIndicators.sma20.toFixed(2) : 'Not Available / Do Not Guess'}
-- RSI14: ${techIndicators?.rsi14 ? techIndicators.rsi14.toFixed(1) : 'Not Available / Do Not Guess'}
-- Support Level 1 (S1): $${techIndicators?.support1 ? techIndicators.support1.toFixed(2) : 'Not Available / Do Not Guess'}
-- Support Level 2 (S2): $${techIndicators?.support2 ? techIndicators.support2.toFixed(2) : 'Not Available / Do Not Guess'}
-- Resistance Level 1 (R1): $${techIndicators?.resistance1 ? techIndicators.resistance1.toFixed(2) : 'Not Available / Do Not Guess'}
-- Resistance Level 2 (R2): $${techIndicators?.resistance2 ? techIndicators.resistance2.toFixed(2) : 'Not Available / Do Not Guess'}
-
-LATEST VERIFIED NEWS HEADLINES:
-${liveNews && liveNews.length > 0 ? liveNews.map((n, i) => `${i + 1}. [Title]: "${n.title}" (Source: ${n.source || 'Verified Feed'}) - ${n.description || ''}`).join('\n') : 'No live news articles were found. Do NOT invent or make up any news stories.'}
-
-CRITICAL RULES FOR ACCURACY AND COMPLIANCE:
-1. You MUST ONLY use the real, verified prices, volumes, percentage changes, RSI, support/resistance, and news provided above.
-2. Under NO circumstances are you allowed to invent, guess, estimate, or alter any numbers, prices, or statistics.
-3. If a metric or a news item is "Not Available", you must explicitly state that it is currently unavailable, or omit it from the article. NEVER fabricate a placeholder value (e.g. do not guess RSI, support/resistance, or market cap).
-4. Do NOT act as a forecasting engine. Your mission is strictly writing, styling, and formatting the article based on these exact verified facts.
-
-=========================================
-Prompt Template:
-${replaceVars(systemPromptTemplate)}`;
-
-    const articlePrompt = replaceVars(articlePromptTemplate);
+    const systemPromptTemplate = prompts.find(p => p.name === 'System Prompt')?.content || 'You are an expert financial journalist and cryptocurrency analyst. Maintain a highly professional tone.';
     const stylePrompt = replaceVars(stylePromptTemplate);
     const formattingPrompt = replaceVars(formattingPromptTemplate);
     const coverPromptRaw = replaceVars(coverImagePromptTemplate);
@@ -279,7 +282,7 @@ ${replaceVars(systemPromptTemplate)}`;
       step: 'prompts-loaded',
       progress: 55,
       message: 'Prompt templates loaded and fully customized with verified real-time variables.',
-      details: `System instructions length: ${systemPrompt.length} chars`
+      details: 'System instructions and template structures assembled successfully.'
     });
 
     // -------------------------------------------------------------
@@ -333,225 +336,161 @@ Factual Snippet: ${n.body}`;
 - Source Exchange / Index: ${coinData.exchangeName}`;
     }
 
-    // Build the dynamic structure instructions based on templateId
-    let templateInstructions = '';
-    let languageInstruction = 'Write the entire article (title, subtitle, body content, and SEO title) in English.';
+    // Build Prompt sections precisely following the requested strict order:
+    // System Instructions -> Selected Topic -> Selected Template -> Current Market Data -> Generate the Article
 
-    let dbTemplate: any = null;
-    if (templateId) {
-      try {
-        const idNum = parseInt(templateId);
-        if (!isNaN(idNum)) {
-          dbTemplate = TemplateRepository.getTemplate(idNum);
-        } else {
-          dbTemplate = TemplateRepository.getTemplateByName(templateId);
-        }
-      } catch (err: any) {
-        console.error("Failed to fetch template from database:", err.message);
-      }
-    }
+    // Section 1: System Instructions
+    const systemPrompt = `[SYSTEM INSTRUCTIONS]
+Role: You are a professional financial editor and expert cryptocurrency analyst. Your sole purpose is to compile and write a high-quality analysis article.
+Base System Instructions: ${replaceVars(systemPromptTemplate)}
+Writing Style: ${stylePrompt}
+Formatting: ${formattingPrompt}
 
-    // Fallback to default hardcoded structure if template not found
-    if (!dbTemplate) {
-      templateInstructions = `The title MUST follow this pattern exactly:
-"<CoinName> Market Report: Price Approaches Key Threshold at $<Price>"
+CRITICAL RULES FOR ACCURACY AND COMPLIANCE:
+1. You MUST ONLY use the real, verified prices, volumes, percentage changes, technical indicators, and news provided in the CURRENT MARKET DATA section.
+2. Under NO circumstances are you allowed to invent, guess, estimate, or alter any numbers, prices, or statistics.
+3. If a metric or a news item is "Not Available", you must explicitly state that it is currently unavailable, or omit it from the article. NEVER fabricate a placeholder value.
+4. Do NOT act as a forecasting engine. Your mission is strictly writing, styling, and formatting the article based on verified facts.
+5. Do NOT include any horizontal separator lines, hyphens blocks, dividers, or '---' markers inside the generated article body. Content sections must flow directly into each other using headings and paragraphs.`;
 
-The subtitle: A deep dive into recent trading volumes, 24h trend, and <CoinName> market dynamics.
+    // Section 2: Selected Topic
+    const selectedTopic = `[SELECTED TOPIC]
+Central Theme/Topic Focus: "${activeTopic.title}"
+Category: ${activeTopic.category || 'Market Analysis'}
+${activeTopic.promptOverride ? `Topic Specific Guidelines:\n${replaceVars(activeTopic.promptOverride)}` : ''}
 
-The markdown body of the article:
+Ensure the article's title, subtitles, arguments, and analysis are deeply structured around and explicitly centered on this topic theme. Do not write a generic summary; make this specific topic the absolute focal point of the article content.`;
 
-### Technical Overview
+    // Section 3: Selected Template
+    const selectedTemplate = `[SELECTED TEMPLATE]
+Template Name: ${dbTemplate.name}
+Language: ${dbTemplate.language || 'en'}
+Structure Instructions:
+${replaceVars(dbTemplate.structure_instructions)}`;
 
-The price action of <CoinName> is showing notable dynamics around the $<Price> level. Investors and traders are closely monitoring key indicators and moving averages to determine the next major directional movement.
+    // Section 4: Current Market Data
+    const currentMarketData = `[CURRENT MARKET DATA]
+=== REAL-TIME FACTUAL MARKET CONTEXT (STRICT TRUTH) ===
+- Target Asset: ${coinFullName} (${symbol})
+- Live Price (USD): $${coinData.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+- 24h Price Change: ${coinData.change24h >= 0 ? '+' : ''}${coinData.change24h.toFixed(2)}%
+- 24h Trading Volume (USD): $${coinData.volume24h.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+- 24h High (USD): $${coinData.high24h.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+- 24h Low (USD): $${coinData.low24h.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+- Active Exchange Feed: ${coinData.exchangeName}
+- Market Cap (USD): ${coinData.marketCap ? '$' + coinData.marketCap.toLocaleString() : 'Not Available'}
+- Circulating Supply: ${coinData.circulatingSupply ? coinData.circulatingSupply.toLocaleString() : 'Not Available'}
 
-[inline_image_1]
+=== CALCULATED TECHNICAL INDICATORS (VERIFIED) ===
+${indicatorContextText}
 
-### Calculated Indicator Metrics
-- **Current Price**: $<Price>
-- **24-Hour Trading Volume**: $<Volume>
-- **14-Day RSI**: <RSI> (Neutral-Bullish)
+=== LATEST VERIFIED NEWS HEADLINES ===
+${newsContextText}`;
 
-### Key Support and Resistance Zones
+    // Section 5: Generate the Article
+    const languageInstruction = dbTemplate.language === 'ar'
+      ? 'Write the entire article (title, subtitle, body content, and SEO title) in Arabic (اللغة العربية). All content, headings, metrics descriptions, and concluding thoughts must be written in high-quality Arabic.'
+      : 'Write the entire article (title, subtitle, body content, and SEO title) in English.';
 
-**Support Levels**
-- S1: $<Support Level 1> (Immediate support)
-- S2: $<Support Level 2> (Major psychological support)
-- S3: $<Support Level 2 - a bit lower> (Strong long-term support)
+    const generateTheArticle = `[GENERATE THE ARTICLE]
+Please write the article now. Ensure that all the following criteria are met perfectly:
+1. Language requirement: ${languageInstruction}
+2. Incorporate between 3 and 5 relevant tags: "${tagsPrompt}"
+3. Generate detailed English text descriptions for the following images (do NOT generate HTML or SVG, just clear English text prompts for an AI image generation model):
+   - Cover Image Prompt: base it on: "${coverPromptRaw}"
+   - Inline Image Prompt: base it on: "${inlinePromptRaw}"
 
-**Resistance Levels**
-- R1: $<Resistance Level 1> (First upside target)
-- R2: $<Resistance Level 2> (Key trend reversal level)
-- R3: $<Resistance Level 2 + a bit higher> (Primary bullish target)
+You MUST return your output strictly as a JSON object matching the following TypeScript schema:
+{
+  "title": "string",
+  "subtitle": "string",
+  "seoTitle": "string",
+  "body": "string", // FULL markdown body including all requested sections and '[inline_image_1]'
+  "tags": "string", // comma-separated tags
+  "coverImagePrompt": "string", // specific text description for image generator
+  "inlineImagePrompt": "string" // specific text description for image generator
+}`;
 
-### Trading Outlook
-If <CoinName> secures a daily close above R1, momentum is expected to accelerate towards R2. Conversely, a breakdown below S1 could prompt a deeper retest of the S2 demand block.`;
-      languageInstruction = 'Write the entire article (title, subtitle, body content, and SEO title) in English. Do NOT include horizontal divider lines (e.g., ---) anywhere in the article.';
-    } else {
-      templateInstructions = dbTemplate.structure_instructions;
-      if (dbTemplate.language === 'ar') {
-        languageInstruction = 'Write the entire article (title, subtitle, body content, and SEO title) in Arabic (اللغة العربية). All content, headings, metrics descriptions, and concluding thoughts must be written in high-quality Arabic. Do NOT include horizontal divider lines (e.g., ---) anywhere in the article.';
-      } else {
-        languageInstruction = 'Write the entire article (title, subtitle, body content, and SEO title) in English. Do NOT include horizontal divider lines (e.g., ---) anywhere in the article.';
-      }
-    }
-
-    // Build the AI instruction
+    // Construct the final prompt exactly in this order: System Instructions -> Selected Topic -> Selected Template -> Current Market Data -> Generate the Article
     const userMessageContent = `
-      Please write a comprehensive, professional, highly analytical cryptocurrency article.
-      
-      =========================================
-      LANGUAGE REQUIREMENT:
-      ${languageInstruction}
-      =========================================
+${selectedTopic}
 
-      =========================================
-      REAL-TIME FACTUAL MARKET CONTEXT (STRICT TRUTH):
-      =========================================
-      Use ONLY the live, real-time facts, prices, indicators, and headlines specified below. 
-      You are STRICTLY FORBIDDEN from inventing any prices, high/low statistics, percentage shifts, or fabricating any news stories. 
-      Every statistic and news detail in your article MUST align 100% with this context.
+=========================================
 
-      [LIVE ASSET DETAILS]:
-      Asset Name: ${coinFullName} (${symbol})
-      Current Time/Date: ${dateStr} ${timeStr}
+${selectedTemplate}
 
-      [REAL-TIME EXCHANGE AND INDICATORS DATA]:
-      ${indicatorContextText}
+=========================================
 
-      [REAL-TIME RECENT NEWS FEEDS]:
-      ${newsContextText}
-      =========================================
+${currentMarketData}
 
-      Topic Guidelines:
-      ${articlePrompt}
-      ${topic ? `\n\nCRITICAL THEME & TOPIC FOCUS:\nThe central theme/topic of this article MUST be strictly: "${topic.title}". Ensure the article's title, subtitles, arguments, and analysis are deeply structured around and explicitly centered on this topic theme. Do not write a generic summary; make this specific topic the absolute focal point of the article content.` : ''}
-      
-      Writing Style Guidelines:
-      ${stylePrompt}
-      
-      Formatting Guidelines:
-      ${formattingPrompt}
-      
-      ${templateInstructions}
+=========================================
 
-      CRITICAL NEGATIVE CONSTRAINT:
-      Do NOT include any horizontal separator lines, hyphens blocks, dividers, or '---' markers inside the generated article body. Content sections must flow directly into each other using headings and paragraphs.
+${generateTheArticle}
+`;
 
-      Tags instruction:
-      Generate between 3 and 5 relevant tags. Incorporate: "${tagsPrompt}"
-
-      Image Prompts instructions:
-      1. Cover Image Prompt: Generate a detailed English text description for generating a cover image. Base it on: "${coverPromptRaw}"
-      2. Inline Image Prompt: Generate a detailed English text description for generating a technical chart/diagram. Base it on: "${inlinePromptRaw}"
-
-      Return your output strictly as a JSON object matching the following TypeScript schema:
-      {
-        "title": "string",
-        "subtitle": "string",
-        "seoTitle": "string",
-        "body": "string", // FULL markdown body including all requested sections and '[inline_image_1]'
-        "tags": "string", // comma-separated tags
-        "coverImagePrompt": "string", // specific text description for image generator
-        "inlineImagePrompt": "string" // specific text description for image generator
-      }
-    `;
 
     try {
-      if (activeProvider.provider === 'Google Gemini') {
-        const aiInstance = new GoogleGenAI({
-          apiKey: apiKey || process.env.GEMINI_API_KEY,
-          httpOptions: { headers: { 'User-Agent': 'aistudio-build' } }
-        });
-
-        const textResponse = await aiInstance.models.generateContent({
-          model: modelName,
-          contents: userMessageContent,
-          config: {
-            systemInstruction: systemPrompt,
-            temperature: activeProvider.temperature !== undefined ? activeProvider.temperature : 0.85,
-            responseMimeType: 'application/json',
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                title: { type: Type.STRING },
-                subtitle: { type: Type.STRING },
-                seoTitle: { type: Type.STRING },
-                body: { type: Type.STRING },
-                tags: { type: Type.STRING },
-                coverImagePrompt: { type: Type.STRING },
-                inlineImagePrompt: { type: Type.STRING }
-              },
-              required: ['title', 'subtitle', 'seoTitle', 'body', 'tags', 'coverImagePrompt', 'inlineImagePrompt']
-            }
-          }
-        });
-
-        const responseText = textResponse.text || '{}';
-        generatedJson = JSON.parse(responseText);
-
-      } else {
-        // Handle OpenAI / Anthropic or generic models
-        let url = activeProvider.baseUrl || '';
-        if (!url) {
-          if (activeProvider.provider === 'OpenAI') {
-            url = 'https://api.openai.com/v1/chat/completions';
-          } else if (activeProvider.provider === 'Grok (xAI)') {
-            url = 'https://api.x.ai/v1/chat/completions';
-          } else if (activeProvider.provider === 'DeepSeek') {
-            url = 'https://api.deepseek.com/v1/chat/completions';
-          } else if (activeProvider.provider === 'OpenRouter') {
-            url = 'https://openrouter.ai/api/v1/chat/completions';
-          }
+      // Handle standard API models (Grok, OpenAI, Anthropic, DeepSeek, OpenRouter)
+      let url = activeProvider.baseUrl || '';
+      if (!url) {
+        if (activeProvider.provider === 'OpenAI') {
+          url = 'https://api.openai.com/v1/chat/completions';
+        } else if (activeProvider.provider === 'Grok (xAI)') {
+          url = 'https://api.x.ai/v1/chat/completions';
+        } else if (activeProvider.provider === 'DeepSeek') {
+          url = 'https://api.deepseek.com/v1/chat/completions';
+        } else if (activeProvider.provider === 'OpenRouter') {
+          url = 'https://openrouter.ai/api/v1/chat/completions';
         }
+      }
 
-        let headers: Record<string, string> = {
+      let headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${apiKey}`
+      };
+
+      if (activeProvider.provider === 'OpenRouter') {
+        headers['HTTP-Referer'] = 'https://ai.studio/build';
+        headers['X-Title'] = 'Blurt publisher';
+      }
+
+      let requestBody: any = {
+        model: modelName,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userMessageContent }
+        ],
+        temperature: activeProvider.temperature !== undefined ? activeProvider.temperature : 0.85,
+        response_format: { type: 'json_object' }
+      };
+
+      if (activeProvider.provider === 'Claude (Anthropic)') {
+        url = activeProvider.baseUrl || 'https://api.anthropic.com/v1/messages';
+        headers = {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${apiKey}`
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01'
         };
-
-        if (activeProvider.provider === 'OpenRouter') {
-          headers['HTTP-Referer'] = 'https://ai.studio/build';
-          headers['X-Title'] = 'Crypto Auto Publisher';
-        }
-
-        let requestBody: any = {
+        requestBody = {
           model: modelName,
+          system: systemPrompt,
           messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: userMessageContent }
+            { role: 'user', content: userMessageContent + ' (Return raw JSON string)' }
           ],
           temperature: activeProvider.temperature !== undefined ? activeProvider.temperature : 0.85,
-          response_format: { type: 'json_object' }
+          max_tokens: 4000
         };
-
-        if (activeProvider.provider === 'Claude (Anthropic)') {
-          url = activeProvider.baseUrl || 'https://api.anthropic.com/v1/messages';
-          headers = {
-            'Content-Type': 'application/json',
-            'x-api-key': apiKey,
-            'anthropic-version': '2023-06-01'
-          };
-          requestBody = {
-            model: modelName,
-            system: systemPrompt,
-            messages: [
-              { role: 'user', content: userMessageContent + ' (Return raw JSON string)' }
-            ],
-            temperature: activeProvider.temperature !== undefined ? activeProvider.temperature : 0.85,
-            max_tokens: 4000
-          };
-        }
-
-        const res = await axios.post(url, requestBody, { headers, timeout: 35000 });
-        let contentStr = '';
-        if (activeProvider.provider === 'Claude (Anthropic)') {
-          contentStr = res.data.content?.[0]?.text || '{}';
-        } else {
-          contentStr = res.data.choices?.[0]?.message?.content || '{}';
-        }
-
-        generatedJson = JSON.parse(contentStr);
       }
+
+      const res = await axios.post(url, requestBody, { headers, timeout: 35000 });
+      let contentStr = '';
+      if (activeProvider.provider === 'Claude (Anthropic)') {
+        contentStr = res.data.content?.[0]?.text || '{}';
+      } else {
+        contentStr = res.data.choices?.[0]?.message?.content || '{}';
+      }
+
+      generatedJson = JSON.parse(contentStr);
     } catch (error: any) {
       const msg = `AI generation failed: ${error.message}`;
       LogRepository.addLog('error', msg, 'AI Engine');
@@ -567,7 +506,7 @@ If <CoinName> secures a daily close above R1, momentum is expected to accelerate
     });
 
     // -------------------------------------------------------------
-    // STEP 5: Generate Cover and Inline Images using Gemini / fallback
+    // STEP 5: Generate Cover and Inline Images using Grok Imagine
     // -------------------------------------------------------------
     let coverImageUrl = '';
     let inlineImageUrl = '';
@@ -748,10 +687,14 @@ If <CoinName> secures a daily close above R1, momentum is expected to accelerate
     const estReadingTime = Math.max(1, Math.round(wordCount / 225)); // average reading speed 225 wpm
     const tokenUsage = Math.round(wordCount * 1.35 + systemPrompt.length / 4);
 
+    const rawTitle = generatedJson.title || `Comprehensive ${symbol} Technical Analysis`;
+    const rawSubtitle = generatedJson.subtitle || `A professional examination of $${coinData.price} metrics`;
+    const rawSeoTitle = generatedJson.seoTitle || `${symbol} Market Outlook`;
+
     const draftData = {
-      title: generatedJson.title || `Comprehensive ${symbol} Technical Analysis`,
-      subtitle: generatedJson.subtitle || `A professional examination of $${coinData.price} metrics`,
-      seoTitle: generatedJson.seoTitle || `${symbol} Market Outlook`,
+      title: rawTitle.replace(/^#+\s*/, ''),
+      subtitle: rawSubtitle.replace(/^#+\s*/, ''),
+      seoTitle: rawSeoTitle.replace(/^#+\s*/, ''),
       coinName: coinFullName,
       currentPrice: `$${coinData.price.toLocaleString(undefined, { minimumFractionDigits: 2 })}`,
       change24h: `${coinData.change24h >= 0 ? '+' : ''}${coinData.change24h.toFixed(2)}%`,
@@ -789,42 +732,66 @@ If <CoinName> secures a daily close above R1, momentum is expected to accelerate
   }
 
   /**
-   * Use Gemini model to analyze the style of an uploaded reference image and return a style prompt.
+   * Use Grok model to analyze the style of an uploaded reference image and return a style prompt.
    */
   static async analyzeImageStyle(imageBuffer: Buffer, mimeType: string): Promise<string> {
     const aiProviders = AIRepository.getProviders(false);
-    const activeProvider = aiProviders.find(p => p.enabled && p.provider === 'Google Gemini') || aiProviders.find(p => p.provider === 'Google Gemini');
-    const apiKey = activeProvider?.apiKey ? decrypt(activeProvider.apiKey) : (process.env.GEMINI_API_KEY || '');
+    const activeProvider = aiProviders.find(p => p.enabled) || aiProviders[0];
     
-    if (!apiKey) {
-      throw new Error('Google Gemini API Key is not configured. Please set your Gemini API key under Settings > Secrets panel.');
+    if (!activeProvider) {
+      return 'Modern clean cartoon illustration style.';
     }
 
-    const aiInstance = new GoogleGenAI({
-      apiKey: apiKey,
-      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } }
-    });
-
+    const apiKey = activeProvider.apiKey ? decrypt(activeProvider.apiKey) : '';
     const prompt = `Analyze the artistic style, medium, color palette, lighting, texture, mood, and compositional techniques of this image.
 Write a detailed, concise (2-4 sentences) description of this style in English.
 This description will be appended to text-to-image prompts to generate new, different images in the EXACT SAME visual style.
 Focus purely on stylistic traits (e.g., "Minimalist 3D render with soft pastel lighting, clay textures, and isometric composition"), NOT on the specific subjects inside this specific image.
 Do not include any introductory or concluding text; return only the style description itself.`;
 
-    const response = await aiInstance.models.generateContent({
-      model: activeProvider?.selectedModel || 'gemini-2.5-flash',
-      contents: [
-        {
-          inlineData: {
-            mimeType: mimeType,
-            data: imageBuffer.toString('base64')
-          }
-        },
-        prompt
-      ]
-    });
+    if (activeProvider.provider === 'Grok (xAI)') {
+      if (!apiKey) {
+        return 'Modern clean cartoon illustration style.';
+      }
+      try {
+        const url = activeProvider.baseUrl || 'https://api.x.ai/v1/chat/completions';
+        const base64Image = imageBuffer.toString('base64');
+        const res = await axios.post(url, {
+          model: activeProvider.selectedModel || 'grok-2-vision',
+          messages: [
+            {
+              role: 'user',
+              content: [
+                { type: 'text', text: prompt },
+                {
+                  type: 'image_url',
+                  image_url: {
+                    url: `data:${mimeType};base64,${base64Image}`
+                  }
+                }
+              ]
+            }
+          ],
+          temperature: 0.5,
+          max_tokens: 150
+        }, {
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${apiKey}`
+          },
+          timeout: 15000
+        });
 
-    return response.text?.trim() || 'Modern clean cartoon illustration style.';
+        const resultText = res.data.choices?.[0]?.message?.content || '';
+        if (resultText.trim()) {
+          return resultText.trim();
+        }
+      } catch (err: any) {
+        LoggerService.error(`Grok style analysis failed, using fallback: ${err.message}`);
+      }
+    }
+
+    return 'Modern clean cartoon illustration style.';
   }
 
   /**

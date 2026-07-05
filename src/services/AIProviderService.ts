@@ -92,17 +92,7 @@ export class AIProviderService {
     LoggerService.info(`AIProviderService: Fetching dynamic models list from ${normalizedProvider} API`);
 
     try {
-      if (normalizedProvider === 'Google Gemini') {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`;
-        const response = await AIRequestManager.request({ method: 'GET', url, timeout: 10000 });
-        if (response.data && Array.isArray(response.data.models)) {
-          // Filter to generation/content-supporting models
-          const models = response.data.models
-            .map((m: any) => m.name.replace('models/', ''))
-            .filter((name: string) => name.startsWith('gemini') || name.startsWith('learnlm'));
-          if (models.length > 0) return models;
-        }
-      } else if (normalizedProvider === 'Claude (Anthropic)') {
+      if (normalizedProvider === 'Claude (Anthropic)') {
         const url = 'https://api.anthropic.com/v1/models';
         const headers = {
           'x-api-key': apiKey,

@@ -137,6 +137,15 @@ export const TRANSLATIONS: Record<string, Record<string, string>> = {
     every_48_hours: "Every 48 Hours",
     queue_active_desc: "Real-time background publication queue generated automatically by the Scheduler Engine daemon.",
     queue_inactive_desc: "Engine is standby. Showing estimates below. Activate to begin background generation.",
+    topics_list_title: "Active Topics List",
+    topic_name: "Topic Title",
+    topic_category: "Category",
+    topic_status: "Status",
+    topic_completed: "Completed",
+    topic_pending: "Available / Queue Pending",
+    topic_order: "Order",
+    topic_assigned_to: "Assigned to",
+    topic_queued: "Queued",
 
     // Logs Page
     logs_title: "System Logs",
@@ -155,10 +164,10 @@ export const TRANSLATIONS: Record<string, Record<string, string>> = {
 
     // About Page
     about_title: "About the Application",
-    about_subtitle: "Crypto Auto Publisher Enterprise Desktop System.",
-    crypto_auto_publisher: "Crypto Auto Publisher",
+    about_subtitle: "Blurt publisher Enterprise Desktop System.",
+    crypto_auto_publisher: "Blurt publisher",
     production_version: "Production Version",
-    app_desc: "Crypto Auto Publisher is a commercial-grade, multi-threaded desktop system designed to compose, format, compile, and schedule cryptocurrency news digests across decentralized Web3 ledgers.",
+    app_desc: "Blurt publisher is a commercial-grade, multi-threaded desktop system designed to compose, format, compile, and schedule articles across decentralized Web3 ledgers, with dedicated support for the Blurt blockchain.",
     compiled_system_deps: "Compiled System Dependencies",
     electron_gui_framework: "Electron GUI Framework",
     node_runtime_shell: "Node runtime shell",
@@ -168,7 +177,7 @@ export const TRANSLATIONS: Record<string, Record<string, string>> = {
     better_sqlite3: "better-sqlite3",
     react_state_core: "React State Core",
     react_19_motion: "React 19 + motion",
-    license_line: "Crypto Auto Publisher Inc. Apache-2.0 Commercial License. All rights reserved.",
+    license_line: "Blurt publisher Inc. Apache-2.0 Commercial License. All rights reserved.",
 
     // New keys for other pages
     blurt_accounts_title: "Blurt Accounts",
@@ -324,6 +333,15 @@ export const TRANSLATIONS: Record<string, Record<string, string>> = {
     every_48_hours: "كل 48 ساعة",
     queue_active_desc: "قائمة انتظار النشر في الخلفية في الوقت الفعلي التي تم إنشاؤها تلقائيًا بواسطة محرك الجدولة.",
     queue_inactive_desc: "المحرك في وضع الاستعداد. يظهر التقديرات أدناه. قم بالتنشيط لبدء الإنشاء في الخلفية.",
+    topics_list_title: "قائمة المواضيع النشطة",
+    topic_name: "عنوان الموضوع",
+    topic_category: "الفئة",
+    topic_status: "الحالة",
+    topic_completed: "مكتمل",
+    topic_pending: "متاح / في الانتظار",
+    topic_order: "الترتيب",
+    topic_assigned_to: "معيّن لـ",
+    topic_queued: "في قائمة الانتظار",
 
     // Logs Page
     logs_title: "سجلات النظام",
@@ -342,10 +360,10 @@ export const TRANSLATIONS: Record<string, Record<string, string>> = {
 
     // About Page
     about_title: "حول التطبيق",
-    about_subtitle: "نظام سطح المكتب لمدير النشر التلقائي للعملات الرقمية للمؤسسات.",
-    crypto_auto_publisher: "الناشر التلقائي للعملات الرقمية",
+    about_subtitle: "نظام سطح المكتب ناشر Blurt للمؤسسات.",
+    crypto_auto_publisher: "ناشر Blurt",
     production_version: "نسخة الإنتاج",
-    app_desc: "نظام تجاري متعدد المهام مصمم لصياغة وتنسيق وجدولة ملخصات أخبار العملات الرقمية ونشرها عبر دفاتر حسابات الويب 3 اللامركزية.",
+    app_desc: "نظام تجاري متعدد المهام مصمم لصياغة وتنسيق وجدولة المقالات ونشرها عبر دفاتر حسابات الويب اللامركزية مع دعم مخصص لمنصة Blurt.",
     compiled_system_deps: "تبعيات النظام البرمجية",
     electron_gui_framework: "إطار واجهة مستخدم Electron",
     node_runtime_shell: "قشرة تشغيل Node",
@@ -355,7 +373,7 @@ export const TRANSLATIONS: Record<string, Record<string, string>> = {
     better_sqlite3: "better-sqlite3",
     react_state_core: "محرك حالة React",
     react_19_motion: "React 19 + motion",
-    license_line: "حقوق الطبع محفوظة لشركة Crypto Auto Publisher Inc. رخصة تجارية Apache-2.0.",
+    license_line: "حقوق الطبع محفوظة لشركة Blurt publisher Inc. رخصة تجارية Apache-2.0.",
 
     // New keys for other pages
     blurt_accounts_title: "حسابات بلورت",

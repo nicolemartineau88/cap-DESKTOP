@@ -1,6 +1,6 @@
 {
-  "name": "Crypto Auto Publisher",
-  "description": "Professional desktop-ready full-stack publishing platform for cryptocurrency articles and scheduled content distribution.",
+  "name": "Blurt publisher",
+  "description": "Professional desktop-ready full-stack publishing platform for decentralized Blurt blockchain articles and scheduled content distribution.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

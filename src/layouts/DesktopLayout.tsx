@@ -95,11 +95,11 @@ export const DesktopLayout: React.FC<{ children: React.ReactNode }> = ({ childre
         {/* Brand Banner */}
         <div className="h-14 px-5 border-b border-slate-200 dark:border-slate-850 flex items-center justify-between bg-slate-200/30 dark:bg-[#020617]">
           <div className="flex items-center gap-3">
-            <div className="h-7 w-7 rounded-lg bg-gradient-to-tr from-indigo-500 to-purple-600 flex items-center justify-center text-white shadow-md shadow-indigo-500/20 shadow-[0_0_10px_rgba(99,102,241,0.4)]">
-              <Cpu className="h-4 w-4" />
+            <div className="h-7 w-7 rounded-lg overflow-hidden flex items-center justify-center shadow-md">
+              <img src="/logo.svg" className="h-full w-full object-cover" alt="Blurt publisher Logo" referrerPolicy="no-referrer" />
             </div>
             <span className="font-bold text-sm tracking-tight bg-gradient-to-r from-slate-900 to-slate-500 dark:from-white dark:to-slate-400 bg-clip-text text-transparent">
-              CAP Desktop
+              Blurt publisher
             </span>
           </div>
           {/* Custom Window Controls Decorator from theme design */}

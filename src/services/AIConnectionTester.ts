@@ -38,14 +38,7 @@ export class AIConnectionTester {
     const normalizedProvider = provider.trim();
 
     try {
-      if (normalizedProvider === 'Google Gemini') {
-        const targetModel = model || 'gemini-2.5-flash';
-        url = `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent?key=${apiKey}`;
-        data = {
-          contents: [{ parts: [{ text: 'Ping' }] }],
-          generationConfig: { maxOutputTokens: 1 }
-        };
-      } else if (normalizedProvider === 'Claude (Anthropic)') {
+      if (normalizedProvider === 'Claude (Anthropic)') {
         const targetModel = model || 'claude-3-5-sonnet-latest';
         url = config.baseUrl || 'https://api.anthropic.com/v1/messages';
         headers['x-api-key'] = apiKey;
@@ -76,7 +69,7 @@ export class AIConnectionTester {
           defaultBase = 'https://openrouter.ai/api/v1/chat/completions';
           targetModel = model || 'meta-llama/llama-3.3-70b-instruct';
           headers['HTTP-Referer'] = 'https://ai.studio/build';
-          headers['X-Title'] = 'Crypto Auto Publisher';
+          headers['X-Title'] = 'Blurt publisher';
         } else {
           // Custom provider
           defaultBase = config.baseUrl || '';

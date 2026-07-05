@@ -1,12 +1,5 @@
 export class ModelService {
   private static readonly PREDEFINED_MODELS: Record<string, string[]> = {
-    'Google Gemini': [
-      'gemini-2.5-flash',
-      'gemini-2.5-pro',
-      'gemini-2.0-flash',
-      'gemini-1.5-flash',
-      'gemini-1.5-pro'
-    ],
     'OpenAI': [
       'gpt-4o',
       'gpt-4o-mini',
@@ -34,13 +27,11 @@ export class ModelService {
       'meta-llama/llama-3.3-70b-instruct',
       'deepseek/deepseek-r1',
       'anthropic/claude-3.5-sonnet',
-      'google/gemini-2.5-flash',
       'meta-llama/llama-3.1-8b-instruct'
     ]
   };
 
   private static readonly DEFAULT_MODELS: Record<string, string> = {
-    'Google Gemini': 'gemini-2.5-flash',
     'OpenAI': 'gpt-4o',
     'Claude (Anthropic)': 'claude-3-5-sonnet-latest',
     'Grok (xAI)': 'grok-4.3',

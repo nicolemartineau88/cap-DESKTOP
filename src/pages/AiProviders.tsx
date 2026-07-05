@@ -556,7 +556,7 @@ export const AiProviders: React.FC = () => {
 
                 <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800/85 flex gap-2 justify-between">
                   <div>
-                    {!isEditing && (p.provider !== 'Google Gemini' && p.provider !== 'OpenAI' && p.provider !== 'Claude (Anthropic)') && (
+                    {!isEditing && (p.provider !== 'Grok (xAI)') && (
                       <button
                         onClick={() => handleDeleteProvider(p.provider, p.id)}
                         className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"

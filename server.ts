@@ -58,7 +58,7 @@ async function startServer() {
     LoggerService.error(`Failed to initialize SQLite: ${error.message}`);
   }
 
-  LoggerService.info('Starting Crypto Auto Publisher backend server...');
+  LoggerService.info('Starting Blurt publisher backend server...');
 
   // Ensure local charts folder exists for server-side chart fallbacks/local storage
   // In production, we use the writeable user data directory instead of process.cwd()
@@ -101,7 +101,7 @@ async function startServer() {
   // GET /api/health - Strict Requirement
   app.get('/api/health', (req, res) => {
     res.json({
-      applicationName: 'Crypto Auto Publisher',
+      applicationName: 'Blurt publisher',
       version: '1.0.0',
       status: 'healthy',
       timestamp: new Date().toISOString(),

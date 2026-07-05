@@ -25,8 +25,8 @@ export const About: React.FC = () => {
 
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/30 p-6 space-y-6 backdrop-blur-xs">
         <div className="flex flex-col md:flex-row md:items-center gap-6 pb-6 border-b border-slate-100 dark:border-slate-800">
-          <div className="h-16 w-16 rounded-2xl bg-gradient-to-tr from-indigo-500 to-violet-600 flex items-center justify-center shadow-lg shadow-indigo-500/10 shadow-[0_0_15px_rgba(99,102,241,0.3)] shrink-0">
-            <Cpu className="h-8 w-8 text-white" />
+          <div className="h-16 w-16 rounded-2xl overflow-hidden flex items-center justify-center shadow-lg shrink-0 border border-slate-200/50 dark:border-slate-800">
+            <img src="/logo.svg" className="h-full w-full object-cover" alt="Blurt publisher Logo" referrerPolicy="no-referrer" />
           </div>
           <div>
             <h3 className="text-lg font-bold text-slate-900 dark:text-slate-50">{t('crypto_auto_publisher')}</h3>

@@ -123,7 +123,7 @@ export const StyleManager: React.FC = () => {
         addLog('success', `Successfully analyzed reference style image for cover template. Style: ${response.data.style_description.substring(0, 40)}...`, 'Template Manager');
       }
     } catch (err: any) {
-      setErrorMsg(err.response?.data?.error || (isArabic ? 'فشل تحليل نمط الصورة باستخدام Gemini' : 'Failed to analyze image style using Gemini'));
+      setErrorMsg(err.response?.data?.error || (isArabic ? 'فشل تحليل نمط الصورة باستخدام Grok' : 'Failed to analyze image style using Grok'));
       addLog('error', `Style analysis failed: ${err.message}`, 'Template Manager');
     } finally {
       setAnalyzingStyle(false);
@@ -174,7 +174,7 @@ export const StyleManager: React.FC = () => {
         addLog('success', `Successfully analyzed reference style image for inline template. Style: ${response.data.style_description.substring(0, 40)}...`, 'Template Manager');
       }
     } catch (err: any) {
-      setErrorMsg(err.response?.data?.error || (isArabic ? 'فشل تحليل نمط الصورة باستخدام Gemini' : 'Failed to analyze image style using Gemini'));
+      setErrorMsg(err.response?.data?.error || (isArabic ? 'فشل تحليل نمط الصورة باستخدام Grok' : 'Failed to analyze image style using Grok'));
       addLog('error', `Inline style analysis failed: ${err.message}`, 'Template Manager');
     } finally {
       setAnalyzingInlineStyle(false);

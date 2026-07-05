@@ -45,14 +45,14 @@
     "typescript": "~5.8.2"
   },
   "build": {
-    "appId": "com.crypto.autopublisher",
-    "productName": "Crypto Auto Publisher",
+    "appId": "com.blurt.publisher",
+    "productName": "Blurt publisher",
     "directories": {
       "output": "dist-electron"
     },
     "asar": true,
     "asarUnpack": [
-      "dist/**/*"
+      "**/node_modules/better-sqlite3/**/*"
     ],
     "win": {
       "target": [
@@ -64,8 +64,8 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Crypto Auto Publisher",
-      "uninstallDisplayName": "Crypto Auto Publisher"
+      "shortcutName": "Blurt publisher",
+      "uninstallDisplayName": "Blurt publisher"
     },
     "files": [
       "dist/**/*",

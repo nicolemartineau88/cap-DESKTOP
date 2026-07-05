@@ -44,10 +44,25 @@ try {
     outfile: 'dist/main.cjs',
   });
 
-  console.log('[Build Runner]: Copying splash screen assets to dist/');
+  console.log('[Build Runner]: Bundling Electron preload process to CJS via Esbuild...');
+  await esbuild.build({
+    entryPoints: ['src/electron/preload.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    packages: 'external',
+    sourcemap: true,
+    outfile: 'dist/preload.cjs',
+  });
+
+  console.log('[Build Runner]: Copying splash and error screen assets to dist/');
   fs.copyFileSync(
     path.resolve(__dirname, 'src/electron/splash.html'),
     path.resolve(__dirname, 'dist/splash.html')
+  );
+  fs.copyFileSync(
+    path.resolve(__dirname, 'src/electron/error.html'),
+    path.resolve(__dirname, 'dist/error.html')
   );
 
   console.log('[Build Runner]: Enterprise application bundle generated successfully.');
